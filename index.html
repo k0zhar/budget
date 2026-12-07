@@ -30,7 +30,7 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
 h1,h2,h3,.num{font-family:"Red Hat Display",system-ui,sans-serif}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left));padding-right:max(16px,4vw,env(safe-area-inset-right))}
-.band{background:var(--band);color:#fff;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:26px}
+.band{background:var(--band);color:#fff;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:26px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .top h1{font-size:20px;margin:0;letter-spacing:-.01em}
 .sync{font-size:13px;color:#c9d3f0;display:flex;align-items:center;gap:8px}
