@@ -133,6 +133,13 @@ td:last-child,th:last-child{font-weight:700;color:var(--ink)}
 .toast[hidden]{display:none}
 .toast button{background:none;border:0;color:inherit;font:700 15px inherit;font-family:inherit;text-decoration:underline;cursor:pointer;min-height:36px}
 .scrim{display:none}
+.fhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#add .fhead h2{margin:0}
+#fclose{display:none;min-height:44px;margin:-8px -8px -8px 0;padding:0 8px;border:0;background:none;color:var(--inc);font:600 16px "Red Hat Text",system-ui,sans-serif;cursor:pointer}
+.fok{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin-bottom:10px;padding:0 12px;border-radius:12px;background:var(--soft);font-size:14px;line-height:1.3}
+.fok[hidden],.fok button[hidden]{display:none}
+.fok.bad{color:var(--exp)}
+.fok button{min-height:44px;border:0;background:none;color:inherit;font:600 14px "Red Hat Text",system-ui,sans-serif;text-decoration:underline;cursor:pointer}
 .cap{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--band);z-index:40;pointer-events:none}
 html{background:var(--band)}
 #keybox{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:var(--band);padding:24px}
@@ -146,6 +153,7 @@ html{background:var(--band)}
 .main{grid-template-columns:minmax(0,1fr)}
 #add{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:20;border-radius:20px 20px 0 0;max-height:88svh;overflow:auto;transform:translateY(105%);transition:transform .25s ease;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 body.sheet #add{transform:none}
+#fclose{display:block}
 body.sheet .scrim{display:block;position:fixed;inset:0;background:#0007;z-index:15}
 .fab{display:grid;place-items:center;position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:20px;border:0;background:var(--exp);color:#fff;font-size:32px;z-index:10;box-shadow:0 6px 18px #e0115f55;cursor:pointer}
 .grid2{grid-template-columns:minmax(0,1fr)}
@@ -182,7 +190,8 @@ body.sheet .scrim{display:block;position:fixed;inset:0;background:#0007;z-index:
 
 <div class="wrap main">
  <section class="panel" id="add" aria-label="Новая запись">
-  <h2 id="ftitle">Новая запись</h2>
+  <div class="fhead"><h2 id="ftitle">Новая запись</h2><button type="button" id="fclose">Готово</button></div>
+  <div class="fok" id="fok" role="status" hidden><span id="fokt"></span><button type="button" id="fokb" hidden></button></div>
   <div class="seg" id="kind"><button type="button" data-k="exp" class="on">Расход</button><button type="button" data-k="inc">Доход</button></div>
   <form id="form" autocomplete="off">
    <div class="amt"><input id="famt" inputmode="decimal" placeholder="0" aria-label="Сумма"><span class="cur"></span></div>
@@ -245,8 +254,8 @@ const MS=["янв","фев","мар","апр","май","июн","июл","авг
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
-const now=new Date();
-const today=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+const ymd=()=>{const n=new Date();return`${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`};
+let today=ymd();
 const nf=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2});
 let S={settings:clone(DEF),txs:[],mode:"sheet"};
 let col=null,month=today.slice(0,7),kind="exp",sel=null,grp=0,editId=null,lastDel=null;
@@ -271,8 +280,8 @@ function saveCache(){try{localStorage.setItem(LS+".data",JSON.stringify({setting
 let pending=0,loading=false,sheetUrl="";
 function okState(){setSync(pending?"":"ok",pending?"Сохраняю…":"Синхронизировано")}
 async function write(fn,...a){pending++;okState();try{await api(fn,...a)}catch(e){pending--;setSync("warn","Не сохранилось — проверьте интернет");throw e}pending--;okState()}
-async function putTx(t){const prev=S.txs;S.txs=S.txs.filter(x=>x.id!==t.id).concat([t]);render();try{await write("saveTx",t);saveCache()}catch(e){S.txs=prev;render();throw e}}
-async function delTx(id){const prev=S.txs;S.txs=S.txs.filter(x=>x.id!==id);render();try{await write("deleteTx",id);saveCache()}catch(e){S.txs=prev;render();throw e}}
+async function putTx(t){const old=S.txs.find(x=>x.id===t.id);S.txs=S.txs.filter(x=>x.id!==t.id).concat([t]);render();try{await write("saveTx",t);saveCache()}catch(e){S.txs=S.txs.filter(x=>x.id!==t.id).concat(old?[old]:[]);render();throw e}}
+async function delTx(id){const old=S.txs.find(x=>x.id===id);S.txs=S.txs.filter(x=>x.id!==id);render();try{await write("deleteTx",id);saveCache()}catch(e){if(old)S.txs=S.txs.concat([old]);render();throw e}}
 async function putSettings(){render();try{await write("saveSettings",clone(S.settings));saveCache()}catch(e){}}
 async function load(){
  if(loading||pending)return;loading=true;
@@ -385,7 +394,7 @@ function freqTop(cs){
  for(const t of S.txs){if(t.k!==kind)continue;const p=by[t.g+""+t.s];if(p)p.n+=t.id.startsWith("tximp")?1:3}
  return pos.filter(p=>p.n>0).sort((a,b)=>b.n-a.n).slice(0,6).map(p=>[p.gi,p.si]);
 }
-function resetForm(){editId=null;sel=null;$("famt").value="";$("fnote").value="";$("fdate").value=today;$("ferr").textContent="";$("ftitle").textContent="Новая запись";$("fedit").hidden=true;renderCats()}
+function resetForm(){today=ymd();editId=null;sel=null;$("famt").value="";$("fnote").value="";$("fdate").value=today;$("ferr").textContent="";$("ftitle").textContent="Новая запись";$("fedit").hidden=true;renderCats()}
 function openSheet(){document.body.classList.add("sheet");setTimeout(()=>$("famt").focus(),50)}
 function closeSheet(){document.body.classList.remove("sheet")}
 $("kind").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;kind=b.dataset.k;sel=null;grp=0;renderCats()});
@@ -397,15 +406,29 @@ $("form").addEventListener("submit",async e=>{
  if(!sel){$("ferr").textContent="Выберите категорию";return}
  const old=editId&&S.txs.find(t=>t.id===editId);
  const t={id:editId||"tx"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k:kind,a:Math.round(a*100)/100,g:sel.g,s:sel.s,d:$("fdate").value||today,n:$("fnote").value.trim().slice(0,200),ts:old?old.ts||Date.now():Date.now()};
+ if(!old){addNew(t);return}
  $("fsave").disabled=true;
- try{await putTx(t);const keep=editId;month=t.d.slice(0,7);resetForm();if(!keep)sel=null;closeSheet();toast(keep?"Запись изменена":`${t.k==="exp"?"Расход":"Доход"} ${money(t.a)} сохранён`,null);render()}
- catch(err){$("ferr").textContent=err&&err.code==="quota_exceeded"?"Хранилище заполнено":"Не удалось сохранить, попробуйте ещё раз"}
+ try{await putTx(t);month=t.d.slice(0,7);resetForm();closeSheet();toast("Запись изменена",null);render()}
+ catch(err){$("ferr").textContent="Не удалось сохранить, попробуйте ещё раз"}
  $("fsave").disabled=false;
 });
+/* new entries: the form stays open with the same date, saving goes on in the background */
+let failed=[],okN=0;
+const tLabel=t=>`${t.s}, ${money(t.a)} · ${+t.d.slice(8)} ${MG[+t.d.slice(5,7)-1]}`;
+function note(msg,btn,fn,bad){$("fok").hidden=!msg;$("fok").classList.toggle("bad",!!bad);$("fokt").textContent=msg||"";$("fokb").hidden=!btn;$("fokb").textContent=btn||"";$("fokb").onclick=fn||null}
+function showFailed(){note("Не сохранилось: "+failed.map(tLabel).join("; "),"Повторить",()=>{const f=failed;failed=[];f.forEach(sendNew)},true)}
+async function sendNew(t){
+ const n=++okN;if(!failed.length)note("Сохраняю: "+tLabel(t));
+ try{await putTx(t);if(n===okN&&!failed.length)note("Добавлено: "+tLabel(t),"Отменить",async()=>{note("Удаляю…");try{await delTx(t.id);note("Удалено: "+tLabel(t))}catch(e){note("Не удалось удалить: "+tLabel(t),null,null,true)}})}
+ catch(e){failed.push(t);showFailed();if(!document.body.classList.contains("sheet")&&window.innerWidth<900)openSheet()}
+}
+function addNew(t){
+ const d=t.d;month=d.slice(0,7);resetForm();$("fdate").value=d;$("add").scrollTop=0;sendNew(t);$("famt").focus();
+}
 function startEdit(id){
  const t=S.txs.find(x=>x.id===id);if(!t)return;
  editId=id;kind=t.k;sel={g:t.g,s:t.s};grp=Math.max(0,(S.settings.cats[kind]||[]).findIndex(c=>c.g===t.g));$("famt").value=String(t.a).replace(".",",");$("fdate").value=t.d;$("fnote").value=t.n||"";
- $("ftitle").textContent="Изменить запись";$("fedit").hidden=false;$("ferr").textContent="";renderCats();openSheet();
+ $("ftitle").textContent="Изменить запись";$("fedit").hidden=false;$("ferr").textContent="";if(!failed.length)note("");renderCats();openSheet();
  if(window.innerWidth>=900)$("add").scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 document.addEventListener("click",e=>{const l=e.target.closest(".list li[data-id]");if(l)startEdit(l.dataset.id);const b=e.target.closest(".bars .b");if(b)b.classList.toggle("open")});
@@ -413,7 +436,7 @@ $("fcancel").onclick=()=>{resetForm();closeSheet()};
 $("fdel").onclick=async()=>{const t=S.txs.find(x=>x.id===editId);if(!t)return;try{await delTx(t.id);lastDel=t;resetForm();closeSheet();toast(`Удалено: ${t.s}, ${money(+t.a)}`,true)}catch(e){$("ferr").textContent="Не удалось удалить"}};
 $("tundo").onclick=async()=>{if(lastDel){const t=lastDel;lastDel=null;$("toast").hidden=true;await putTx(t)}};
 let tt;function toast(msg,undo){$("tmsg").textContent=msg;$("tundo").hidden=!undo;$("toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$("toast").hidden=true},undo?6000:2500)}
-$("fab").onclick=()=>{resetForm();openSheet()};$("scrim").onclick=closeSheet;
+$("fab").onclick=()=>{resetForm();if(!failed.length)note("");openSheet()};$("fclose").onclick=()=>{document.activeElement&&document.activeElement.blur();closeSheet()};$("scrim").onclick=closeSheet;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 $("prev").onclick=()=>{month=mAdd(month,-1);render()};$("next").onclick=()=>{month=mAdd(month,1);render()};
 $("q").addEventListener("input",renderHistory);$("qk").addEventListener("change",renderHistory);
