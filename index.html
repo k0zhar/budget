@@ -129,6 +129,26 @@ td:last-child,th:last-child{font-weight:700;color:var(--ink)}
 .addc .btn{height:38px;font-size:14px;padding:0 12px}
 .lnk{background:none;border:0;color:var(--mut);cursor:pointer;font:13px inherit;font-family:inherit;text-decoration:underline}
 .fab{display:none}
+.rep{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:6px;font-size:15px;cursor:pointer}
+.rep input{width:20px;height:20px;margin:0;accent-color:var(--exp);flex:none}
+.due{border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:14px 16px 4px;margin-bottom:20px}
+.due[hidden]{display:none}
+.due h2{font-size:18px}
+.due .r{padding:10px 0;border-top:1px solid var(--line)}
+.due h2+.r{border:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center}
+.two .t{font-weight:600}.two .m{font-size:13px;color:var(--mut);grid-column:1}
+.two .a{font:700 17px "Red Hat Display",sans-serif;white-space:nowrap;grid-column:2;grid-row:1/3;text-align:right}
+.due .acts{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:8px}
+.due .acts .btn{height:44px;font-size:15px;padding:0 14px}
+.due .acts .lnk{min-height:44px;font-size:14px;padding:0;white-space:nowrap}
+.cmp{margin-top:26px}.cmp[hidden]{display:none}
+.cmp .two{padding:9px 0;border-bottom:1px solid var(--line)}
+.cmp .up{color:var(--exp)}
+.cmp .lnk{min-height:44px}
+.srec .r{display:grid;grid-template-columns:minmax(0,1fr) 110px 72px;gap:6px 10px;align-items:end;padding:12px 0;border-top:1px solid var(--line);max-width:620px}
+.srec .r>div{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.srec .r label.f{margin:0}.srec .r .m{font-size:14px;color:var(--mut);align-self:center}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 10px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;z-index:30;box-shadow:0 6px 20px #0004}
 .toast[hidden]{display:none}
 .toast button{background:none;border:0;color:inherit;font:700 15px inherit;font-family:inherit;text-decoration:underline;cursor:pointer;min-height:36px}
@@ -200,6 +220,7 @@ body.sheet .scrim{display:block;position:fixed;inset:0;background:#0007;z-index:
     <label class="f">Дата<input class="in" type="date" id="fdate"></label>
     <label class="f">Заметка<input class="in" id="fnote" placeholder="необязательно"></label>
    </div>
+   <label class="rep"><input type="checkbox" id="frep"><span>Повторять каждый месяц</span></label>
    <div class="err" id="ferr"></div>
    <button class="btn wide" id="fsave">Добавить</button>
    <div class="btns" id="fedit" hidden><button type="button" class="btn ghost" id="fcancel">Отмена</button><button type="button" class="btn del" id="fdel">Удалить</button></div>
@@ -209,8 +230,10 @@ body.sheet .scrim{display:block;position:fixed;inset:0;background:#0007;z-index:
  <section>
   <nav class="tabs" id="tabs"><a href="#overview">Обзор</a><a href="#history">История</a><a href="#year">Год</a><a href="#settings">Настройки</a></nav>
   <div class="view" id="v-overview">
+   <div class="due" id="due" hidden></div>
    <div class="grid2">
-    <div><h2>Куда ушли деньги</h2><p class="sub" id="ovsub"></p><div class="bars" id="ovexp"></div></div>
+    <div><h2>Куда ушли деньги</h2><p class="sub" id="ovsub"></p><div class="bars" id="ovexp"></div>
+     <div class="cmp" id="cmp" hidden></div></div>
     <div><h2>Откуда пришли</h2><p class="sub">Доходы по категориям</p><div class="bars inc" id="ovinc"></div>
      <h2 style="margin-top:22px">Последние записи</h2><ul class="list" id="recent"></ul></div>
    </div>
@@ -230,6 +253,9 @@ body.sheet .scrim{display:block;position:fixed;inset:0;background:#0007;z-index:
   <div class="view" id="v-settings" hidden>
    <h2>Настройки</h2><p class="sub">Сохраняются и синхронизируются вместе с записями</p>
    <div class="row2" style="max-width:520px"><label class="f">Начальная сумма<input class="in" id="sstart" inputmode="decimal"></label><label class="f">Валюта<input class="in" id="scur" maxlength="5"></label></div>
+   <h2 style="margin-top:24px;font-size:18px">Регулярные платежи</h2>
+   <p class="sub">Чтобы добавить, отметьте «Повторять каждый месяц» в новой записи или в любой старой из Истории. В нужный день в Обзоре появится напоминание.</p>
+   <div class="srec" id="srec"></div>
    <h2 style="margin-top:24px;font-size:18px">Категории расходов</h2><div id="sexp"></div>
    <div class="addc" style="max-width:420px"><input class="in" id="ngexp" placeholder="Новая группа расходов"><button class="btn" data-ng="exp">Добавить</button></div>
    <h2 style="margin-top:24px;font-size:18px">Категории доходов</h2><div id="sinc"></div>
@@ -258,7 +284,7 @@ const ymd=()=>{const n=new Date();return`${n.getFullYear()}-${pad(n.getMonth()+1
 let today=ymd();
 const nf=new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2});
 let S={settings:clone(DEF),txs:[],mode:"sheet"};
-let col=null,month=today.slice(0,7),kind="exp",sel=null,grp=0,editId=null,lastDel=null;
+let col=null,month=today.slice(0,7),kind="exp",sel=null,grp=0,editId=null,lastDel=null,presetId=null;
 function clone(o){return JSON.parse(JSON.stringify(o))}
 const money=v=>nf.format(Math.round(v*100)/100)+" "+S.settings.cur;
 const sgn=v=>(v>0?"+":v<0?"−":"")+money(Math.abs(v));
@@ -277,15 +303,15 @@ async function api(fn,...a){
   :await fetch(conn.api,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({key:conn.key,fn,args:a})});
  const j=await r.json();if(!j.ok)throw new Error(j.error||"error");return j.data}
 function saveCache(){try{localStorage.setItem(LS+".data",JSON.stringify({settings:S.settings,txs:S.txs}))}catch(e){}}
-let pending=0,loading=false,sheetUrl="";
+let pending=0,loading=false,sheetUrl="",writes=0;
 function okState(){setSync(pending?"":"ok",pending?"Сохраняю…":"Синхронизировано")}
-async function write(fn,...a){pending++;okState();try{await api(fn,...a)}catch(e){pending--;setSync("warn","Не сохранилось — проверьте интернет");throw e}pending--;okState()}
+async function write(fn,...a){pending++;writes++;okState();try{await api(fn,...a)}catch(e){pending--;setSync("warn","Не сохранилось — проверьте интернет");throw e}pending--;okState()}
 async function putTx(t){const old=S.txs.find(x=>x.id===t.id);S.txs=S.txs.filter(x=>x.id!==t.id).concat([t]);render();try{await write("saveTx",t);saveCache()}catch(e){S.txs=S.txs.filter(x=>x.id!==t.id).concat(old?[old]:[]);render();throw e}}
 async function delTx(id){const old=S.txs.find(x=>x.id===id);S.txs=S.txs.filter(x=>x.id!==id);render();try{await write("deleteTx",id);saveCache()}catch(e){if(old)S.txs=S.txs.concat([old]);render();throw e}}
-async function putSettings(){render();try{await write("saveSettings",clone(S.settings));saveCache()}catch(e){}}
+async function putSettings(){render();try{await write("saveSettings",clone(S.settings));saveCache();return true}catch(e){return false}}
 async function load(){
  if(loading||pending)return;loading=true;
- try{const d=await api("getAll");if(!pending){const st=d.settings||{};S.settings=Object.assign(clone(DEF),st,{cats:st.cats||clone(DEF.cats)});S.txs=d.txs||[];saveCache();sheetUrl=d.url||"";if(sheetUrl.startsWith("https://"))$("sheetlink").href=sheetUrl;okState();render()}}
+ try{const w0=writes,d=await api("getAll");if(!pending&&w0===writes){const st=d.settings||{};S.settings=Object.assign(clone(DEF),st,{cats:st.cats||clone(DEF.cats)});S.txs=d.txs||[];saveCache();sheetUrl=d.url||"";if(sheetUrl.startsWith("https://"))$("sheetlink").href=sheetUrl;okState();render()}}
  catch(e){setSync("warn",e&&e.message==="no-conn"?"Нет подключения":e&&e.message==="bad-key"?"Неверный ключ — откройте ссылку подключения заново":"Нет связи с таблицей — повторю через 30 с")}
  finally{loading=false}
 }
@@ -300,6 +326,81 @@ const sum=(a,k)=>a.reduce((s,t)=>s+(t.k===k?+t.a||0:0),0);
 function balanceAt(m){const end=m+"-32";return(+S.settings.start||0)+S.txs.reduce((s,t)=>t.d<=end?s+(t.k==="inc"?+t.a:-t.a):s,0)}
 function groupSums(arr,k){const g={};for(const t of arr){if(t.k!==k)continue;const x=g[t.g]||(g[t.g]={v:0,s:{}});x.v+=+t.a;x.s[t.s]=(x.s[t.s]||0)+(+t.a)}return Object.entries(g).sort((a,b)=>b[1].v-a[1].v)}
 
+/* ---------- recurring payments: kept in settings.cats.rec, so the table format does not change ---------- */
+/* {id,k,g,s,a,day,n,from,src,skip:["YYYY-MM"]}; the monthly entry id is fixed, so two devices can never add it twice */
+const recs=()=>S.settings.cats.rec||[];
+const lastDay=m=>new Date(+m.slice(0,4),+m.slice(5),0).getDate();
+const recDate=(r,m)=>m+"-"+pad(Math.min(r.day,lastDay(m)));
+const recTx=(r,m)=>`rec-${r.id}-${m.replace("-","")}`;
+const dm=d=>`${+d.slice(8)} ${MG[+d.slice(5,7)-1]}`;
+function recPaid(m){
+ const tx=inMonth(m),used=new Set(),paid=new Set();
+ for(const r of recs()){const t=S.txs.find(t=>t.id===recTx(r,m));if(t){used.add(t.id);paid.add(r.id)}}
+ /* already written by hand: same category, amount within 5% */
+ for(const r of recs()){if(paid.has(r.id))continue;const t=tx.find(t=>!used.has(t.id)&&!t.id.startsWith("rec-")&&t.k===r.k&&t.g===r.g&&t.s===r.s&&Math.abs(t.a-r.a)<=r.a*.05);if(t){used.add(t.id);paid.add(r.id)}}
+ return paid;
+}
+function recOpen(r,m,paid){return recDate(r,m)>r.from&&!paid.has(r.id)&&!(r.skip||[]).includes(m)}
+function dueList(){
+ const out=[],cur=today.slice(0,7);
+ for(const m of[mAdd(cur,-2),mAdd(cur,-1),cur]){const paid=recPaid(m);for(const r of recs())if(recDate(r,m)<=today&&recOpen(r,m,paid))out.push({r,m,d:recDate(r,m)})}
+ return out.sort((a,b)=>a.d.localeCompare(b.d));
+}
+function recNext(r){let m=mAdd(today.slice(0,7),-2);for(let i=0;i<15;i++,m=mAdd(m,1))if(recOpen(r,m,recPaid(m)))return recDate(r,m);return""}
+const recOf=id=>id&&recs().find(r=>r.src===id||id.startsWith("rec-"+r.id+"-"));
+async function setRecs(list){
+ const old=recs();S.settings.cats.rec=list;
+ if(await putSettings())return true;
+ S.settings.cats.rec=old;render();toast("Регулярный платёж не сохранился, проверьте интернет",null);return false;
+}
+function syncRec(t,on){
+ const r=recOf(t.id);
+ if(on&&!r)return setRecs(recs().concat([{id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),k:t.k,g:t.g,s:t.s,a:t.a,n:t.n,day:+t.d.slice(8),from:t.d,src:t.id}]));
+ if(!on&&r)return setRecs(recs().filter(x=>x!==r));
+}
+function renderDue(){
+ const l=dueList();$("due").hidden=!l.length;
+ $("due").innerHTML=l.length?`<h2>Пора записать</h2>`+l.map(({r,m,d})=>`<div class="r" data-r="${esc(r.id)}" data-m="${m}"><div class="two"><span class="t">${esc(r.s)}</span><span class="a ${r.k}">${r.k==="exp"?"−":"+"}${money(r.a)}</span><span class="m">${dm(d)}${r.n?" · "+esc(r.n):""}</span></div><div class="acts"><button class="btn" data-do="add">Добавить</button><button class="lnk" data-do="edit">Другая сумма</button><button class="lnk" data-do="skip">Пропустить</button></div></div>`).join(""):"";
+}
+$("due").addEventListener("click",async e=>{
+ const b=e.target.closest("[data-do]");if(!b)return;
+ const row=b.closest(".r"),m=row.dataset.m,r=recs().find(x=>x.id===row.dataset.r);if(!r)return;
+ if(b.dataset.do==="add"){
+  const t={id:recTx(r,m),k:r.k,g:r.g,s:r.s,a:r.a,n:r.n||"",d:recDate(r,m),ts:Date.now()};
+  try{await putTx(t);toast(`Добавлено: ${t.s}, ${money(t.a)}`,null)}catch(_){toast("Не сохранилось, попробуйте ещё раз",null)}
+ }else if(b.dataset.do==="edit"){
+  resetForm();note("");presetId=recTx(r,m);kind=r.k;sel={g:r.g,s:r.s};grp=Math.max(0,(S.settings.cats[kind]||[]).findIndex(c=>c.g===r.g));
+  $("famt").value=String(r.a).replace(".",",");$("fdate").value=recDate(r,m);$("fnote").value=r.n||"";$("frep").checked=true;
+  $("ftitle").textContent="Регулярный платёж";$("fedit").hidden=false;$("fdel").hidden=true;renderCats();openSheet();$("famt").select();
+ }else{
+  const mark=(add)=>setRecs(recs().map(x=>x.id===r.id?{...x,skip:(x.skip||[]).filter(y=>y!==m).concat(add?[m]:[]).slice(-4)}:x));
+  if(await mark(true))toast(`Пропущено: ${r.s}, ${MN[+m.slice(5)-1].toLowerCase()}`,()=>mark(false));
+ }
+});
+
+/* ---------- comparison with the previous month ---------- */
+const MP=["январе","феврале","марте","апреле","мае","июне","июле","августе","сентябре","октябре","ноябре","декабре"];
+const MI=["январём","февралём","мартом","апрелем","маем","июнем","июлем","августом","сентябрём","октябрём","ноябрём","декабрём"];
+let cmpAll=false;
+function renderCmp(){
+ const pm=mAdd(month,-1),cur=today.slice(0,7),el=$("cmp"),i=+pm.slice(5)-1;
+ let a=inMonth(month),b=inMonth(pm);
+ el.hidden=month>cur||!b.some(t=>t.k==="exp")||!a.length;if(el.hidden){el.innerHTML="";return}
+ const day=+today.slice(8),running=month===cur&&day<lastDay(month);
+ /* months up to November 2026 came from the old table as whole-month totals: no day-by-day data there */
+ const totals=pm<="2026-11"&&b.some(t=>t.id.startsWith("tximp")),part=running&&!totals;
+ if(part){const cut=t=>+t.d.slice(8)<=day;a=a.filter(cut);b=b.filter(cut)}
+ const ea=sum(a,"exp"),eb=sum(b,"exp"),ia=sum(a,"inc"),ib=sum(b,"inc"),diff=ea-eb,only=running&&totals;
+ const word=diff>0?"больше":"меньше",by=part?` к ${day}-му числу`:"";
+ const head=only?`Пока потрачено ${money(ea)}. За весь ${MN[i].toLowerCase()} ушло ${money(eb)}.`
+  :Math.abs(diff)<1?`Потрачено столько же, сколько в ${MP[i]}${by}.`:`Потрачено на ${money(Math.abs(diff))} ${word}, чем в ${MP[i]}${by}.`;
+ const g={};for(const[n,x]of groupSums(a,"exp"))g[n]=[x.v,0];for(const[n,x]of groupSums(b,"exp"))(g[n]=g[n]||[0,0])[1]=x.v;
+ const rows=Object.entries(g).sort((x,y)=>only?y[1][1]-x[1][1]:Math.abs(y[1][0]-y[1][1])-Math.abs(x[1][0]-x[1][1]));
+ const show=cmpAll?rows:rows.slice(0,5);
+ el.innerHTML=`<h2>Сравнение с ${MI[i]}</h2><p class="sub">${head}${ia||ib?` Доходы: ${money(ia)}, было ${money(ib)}.`:""}</p>`+show.map(([n,[x,y]])=>`<div class="two"><span class="t">${esc(n)}</span><span class="a${!only&&x>y?" up":""}">${only?money(x):Math.abs(x-y)<.005?"так же":sgn(x-y)}</span><span class="m">${only?`за весь ${MN[i].toLowerCase()} ${money(y)}`:`${money(x)}, было ${money(y)}`}</span></div>`).join("")+(rows.length>5?`<button class="lnk" id="cmpmore">${cmpAll?"Свернуть":"Показать все группы"}</button>`:"");
+}
+$("cmp").addEventListener("click",e=>{if(e.target.id==="cmpmore"){cmpAll=!cmpAll;renderCmp()}});
+
 /* ---------- render ---------- */
 function render(){
  document.querySelectorAll(".cur").forEach(e=>e.textContent=S.settings.cur);
@@ -309,7 +410,7 @@ function render(){
  $("bal").textContent=money(balanceAt(month));
  $("kin").textContent=money(inc);$("kex").textContent=money(ex);$("knet").textContent=sgn(net);
  const tot=inc+ex||1;$("flow").innerHTML=`<span style="width:${inc/tot*100}%;background:#6fa0ff"></span><span style="width:${ex/tot*100}%;background:#ff4d8d"></span>`;
- renderOverview(tx,ex,inc);renderHistory();renderYear();renderSettings();renderCats();
+ renderOverview(tx,ex,inc);renderDue();renderCmp();renderHistory();renderYear();renderSettings();renderCats();
 }
 function bars(list,total){
  if(!list.length)return`<div class="empty">Пока нет записей за этот месяц</div>`;
@@ -394,7 +495,7 @@ function freqTop(cs){
  for(const t of S.txs){if(t.k!==kind)continue;const p=by[t.g+""+t.s];if(p)p.n+=t.id.startsWith("tximp")?1:3}
  return pos.filter(p=>p.n>0).sort((a,b)=>b.n-a.n).slice(0,6).map(p=>[p.gi,p.si]);
 }
-function resetForm(){today=ymd();editId=null;sel=null;$("famt").value="";$("fnote").value="";$("fdate").value=today;$("ferr").textContent="";$("ftitle").textContent="Новая запись";$("fedit").hidden=true;renderCats()}
+function resetForm(){today=ymd();editId=null;presetId=null;sel=null;$("frep").checked=false;$("fdel").hidden=false;$("famt").value="";$("fnote").value="";$("fdate").value=today;$("ferr").textContent="";$("ftitle").textContent="Новая запись";$("fedit").hidden=true;renderCats()}
 function openSheet(){document.body.classList.add("sheet");setTimeout(()=>$("famt").focus(),50)}
 function closeSheet(){document.body.classList.remove("sheet")}
 $("kind").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;kind=b.dataset.k;sel=null;grp=0;renderCats()});
@@ -405,10 +506,12 @@ $("form").addEventListener("submit",async e=>{
  if(!(a>0)){$("ferr").textContent="Введите сумму больше нуля";$("famt").focus();return}
  if(!sel){$("ferr").textContent="Выберите категорию";return}
  const old=editId&&S.txs.find(t=>t.id===editId);
- const t={id:editId||"tx"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k:kind,a:Math.round(a*100)/100,g:sel.g,s:sel.s,d:$("fdate").value||today,n:$("fnote").value.trim().slice(0,200),ts:old?old.ts||Date.now():Date.now()};
- if(!old){addNew(t);return}
+ const t={id:editId||presetId||"tx"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k:kind,a:Math.round(a*100)/100,g:sel.g,s:sel.s,d:$("fdate").value||today,n:$("fnote").value.trim().slice(0,200),ts:old?old.ts||Date.now():Date.now()};
+ const again=$("frep").checked,pre=presetId;
+ if(!old&&!pre){addNew(t);if(again)syncRec(t,true);return}
  $("fsave").disabled=true;
- try{await putTx(t);month=t.d.slice(0,7);resetForm();closeSheet();toast("Запись изменена",null);render()}
+ try{await putTx(t);month=t.d.slice(0,7);resetForm();closeSheet();toast(pre?"Добавлено: "+tLabel(t):"Запись изменена",null);render();
+  const r=recOf(t.id);if(pre&&again&&r&&(r.a!==t.a||r.g!==t.g||r.s!==t.s))await setRecs(recs().map(x=>x===r?{...x,k:t.k,a:t.a,g:t.g,s:t.s}:x));else await syncRec(t,again)}
  catch(err){$("ferr").textContent="Не удалось сохранить, попробуйте ещё раз"}
  $("fsave").disabled=false;
 });
@@ -427,22 +530,36 @@ function addNew(t){
 }
 function startEdit(id){
  const t=S.txs.find(x=>x.id===id);if(!t)return;
- editId=id;kind=t.k;sel={g:t.g,s:t.s};grp=Math.max(0,(S.settings.cats[kind]||[]).findIndex(c=>c.g===t.g));$("famt").value=String(t.a).replace(".",",");$("fdate").value=t.d;$("fnote").value=t.n||"";
+ editId=id;kind=t.k;sel={g:t.g,s:t.s};grp=Math.max(0,(S.settings.cats[kind]||[]).findIndex(c=>c.g===t.g));$("famt").value=String(t.a).replace(".",",");$("fdate").value=t.d;$("fnote").value=t.n||"";presetId=null;$("fdel").hidden=false;$("frep").checked=!!recOf(id);
  $("ftitle").textContent="Изменить запись";$("fedit").hidden=false;$("ferr").textContent="";if(!failed.length)note("");renderCats();openSheet();
  if(window.innerWidth>=900)$("add").scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 document.addEventListener("click",e=>{const l=e.target.closest(".list li[data-id]");if(l)startEdit(l.dataset.id);const b=e.target.closest(".bars .b");if(b)b.classList.toggle("open")});
 $("fcancel").onclick=()=>{resetForm();closeSheet()};
 $("fdel").onclick=async()=>{const t=S.txs.find(x=>x.id===editId);if(!t)return;try{await delTx(t.id);lastDel=t;resetForm();closeSheet();toast(`Удалено: ${t.s}, ${money(+t.a)}`,true)}catch(e){$("ferr").textContent="Не удалось удалить"}};
-$("tundo").onclick=async()=>{if(lastDel){const t=lastDel;lastDel=null;$("toast").hidden=true;await putTx(t)}};
-let tt;function toast(msg,undo){$("tmsg").textContent=msg;$("tundo").hidden=!undo;$("toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$("toast").hidden=true},undo?6000:2500)}
+let undoFn=null;
+$("tundo").onclick=async()=>{if(undoFn){const f=undoFn;undoFn=null;$("toast").hidden=true;await f();return}if(lastDel){const t=lastDel;lastDel=null;$("toast").hidden=true;await putTx(t)}};
+let tt;function toast(msg,undo){undoFn=typeof undo==="function"?undo:null;$("tmsg").textContent=msg;$("tundo").hidden=!undo;$("toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$("toast").hidden=true},undo?6000:2500)}
 $("fab").onclick=()=>{resetForm();if(!failed.length)note("");openSheet()};$("fclose").onclick=()=>{document.activeElement&&document.activeElement.blur();closeSheet()};$("scrim").onclick=closeSheet;
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 $("prev").onclick=()=>{month=mAdd(month,-1);render()};$("next").onclick=()=>{month=mAdd(month,1);render()};
 $("q").addEventListener("input",renderHistory);$("qk").addEventListener("change",renderHistory);
 
 /* ---------- settings ---------- */
+function renderRecs(){
+ const el=$("srec");if(el.contains(document.activeElement)&&document.activeElement.tagName==="INPUT")return;
+ el.innerHTML=recs().length?recs().map(r=>{const d=recNext(r);return`<div class="r" data-r="${esc(r.id)}"><div><b>${esc(r.s)}${r.n?" · "+esc(r.n):""}${r.k==="inc"?" (доход)":""}</b><button class="lnk" data-rdel>убрать</button></div><span class="m">${d?(d<=today?"ждёт записи с ":"следующий ")+dm(d):""}</span><label class="f">Сумма<input class="in" inputmode="decimal" data-ra value="${esc(String(r.a).replace(".",","))}"></label><label class="f">Число<input class="in" inputmode="numeric" data-rd value="${r.day}"></label></div>`}).join(""):`<div class="empty" style="text-align:left;padding:4px 0">Пока нет ни одного</div>`;
+}
+$("srec").addEventListener("change",e=>{
+ const r=recs().find(x=>x.id===e.target.closest(".r").dataset.r);if(!r)return;
+ const v=parseFloat(e.target.value.replace(/\s/g,"").replace(",",".")),day=e.target.hasAttribute("data-rd");
+ if(day?!(v>=1&&v<=31):!(v>0)){e.target.value=day?r.day:String(r.a).replace(".",",");return}
+ setRecs(recs().map(x=>x===r?{...x,...(day?{day:Math.round(v)}:{a:Math.round(v*100)/100})}:x));
+});
+$("srec").addEventListener("focusout",()=>setTimeout(renderRecs,0));
+$("srec").addEventListener("click",e=>{const b=e.target.closest("[data-rdel]");if(!b)return;const r=recs().find(x=>x.id===b.closest(".r").dataset.r);if(!r)return;const old=recs();setRecs(old.filter(x=>x!==r)).then(ok=>{if(ok)toast(`Убрано: ${r.s}`,()=>setRecs(recs().concat([r])))})});
 function renderSettings(){
+ renderRecs();
  if(document.activeElement!==$("sstart"))$("sstart").value=String(S.settings.start).replace(".",",");
  if(document.activeElement!==$("scur"))$("scur").value=S.settings.cur;
  for(const k of["exp","inc"])$("s"+k).innerHTML=S.settings.cats[k].map((c,gi)=>`<div class="cset"><h3><span>${esc(c.g)}</span><span>${gi?`<button class="lnk" data-up="${k}:${gi}">↑ выше</button> `:""}<button class="lnk" data-dg="${k}:${gi}">удалить группу</button></span></h3><div class="chips">${c.s.map((s,si)=>`<span class="chip x">${esc(s)}<b role="button" tabindex="0" aria-label="Удалить" data-ds="${k}:${gi}:${si}">×</b></span>`).join("")}</div><div class="addc" style="max-width:420px"><input class="in" placeholder="Новая категория" id="ns-${k}-${gi}"><button class="btn ghost" data-ns="${k}:${gi}">+</button></div></div>`).join("");
