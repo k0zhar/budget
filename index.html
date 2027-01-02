@@ -318,7 +318,16 @@ async function load(){
 function boot(){try{const c=JSON.parse(localStorage.getItem(LS+".data")||"null");if(c&&c.txs){const st=c.settings||{};S.settings=Object.assign(clone(DEF),st,{cats:st.cats||clone(DEF.cats)});S.txs=c.txs}}catch(e){}
  if(!conn){$("keybox").hidden=false}
  $("keygo").onclick=()=>{const c=readConn($("keyin").value.trim());if(!c){$("keyin").value="";$("keyin").placeholder="Это не похоже на ссылку подключения";return}conn=c;localStorage.setItem(LS+".conn",JSON.stringify(c));$("keybox").hidden=true;load()};
- render();setSync("","Загружаю…");load();setInterval(()=>{if(!document.hidden)load()},30000);window.addEventListener("online",load);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()})}
+ render();setSync("","Загружаю…");load();
+ /* refresh every 30 s only while the app is on screen and in use; no timer at all when hidden or untouched for 2 min */
+ let timer=0,touched=Date.now();
+ const stop=()=>{clearInterval(timer);timer=0};
+ const start=()=>{touched=Date.now();if(!timer&&!document.hidden)timer=setInterval(()=>{if(document.hidden||Date.now()-touched>120000)stop();else load()},30000)};
+ const wake=()=>{if(document.hidden){stop();return}start();load()};
+ const active=()=>{if(timer)touched=Date.now();else wake()};
+ start();window.addEventListener("online",()=>{if(!document.hidden)load()});
+ document.addEventListener("visibilitychange",wake);window.addEventListener("pagehide",stop);window.addEventListener("pageshow",e=>{if(e.persisted)wake()});
+ for(const ev of["pointerdown","keydown","scroll"])window.addEventListener(ev,active,{passive:true,capture:true})}
 
 /* ---------- maths ---------- */
 const inMonth=m=>S.txs.filter(t=>t.d&&t.d.startsWith(m));
